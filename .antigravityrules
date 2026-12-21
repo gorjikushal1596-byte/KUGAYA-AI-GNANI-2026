@@ -1,0 +1,29 @@
+# KUGAYA AI — Antigravity Workspace Rules
+# Mode: Personal Project Mode (Isolated Project Workspace)
+# Remote: https://github.com/gorjikushal1596-byte/Kugaya.git
+# Last Configured: 2026-12-21
+
+## 1. Single Source of Truth & Strict Isolation
+- **Local Git Repo (Source Code Only):** `D:\WORKSPACE\PROJECTS\KUGAYA AI\`
+  - Never upload `node_modules/`, `.venv/`, `dist/`, `.env`, `*.db`, or caches to Google Drive.
+- **Google Drive Folder (Non-Code Artifacts):** `Projects/2026-12_KUGAYA_AI/`
+  - `01_Emails_And_Updates/` *(unused — Gmail sync disabled by user)*
+  - `02_Requirements_And_PS/`
+  - `03_Architecture_And_Specs/`
+  - `04_Presentations_And_PPT/`
+  - `05_Demo_And_Videos/`
+  - `06_Submission_Package/`
+- **Gmail Sync & Calendar Milestones:** Disabled per user preference.
+- **NotebookLM Notebook:** One isolated notebook named `KUGAYA AI — Research & Brief`.
+
+## 2. Production & Engineering Standards
+- Enforce input validation (Pydantic v2 on backend, TypeScript strict types on frontend).
+- Keep secrets strictly in environment variables (`BASETEN_API_KEY`, `GNANI_API_KEY`); maintain `.env.example` in VCS.
+- Maintain structured error responses and operational health endpoints (`GET /health`).
+- Run `npm run build` in `frontend/` and `pytest` in `backend/` before declaring changes complete.
+- Follow YAGNI / Ponytail rules: minimal diffs, native APIs first, no speculative abstractions.
+
+## 3. Deployment Targets (Strategy A: Decoupled Cloud)
+- **Frontend:** Vercel (`frontend/vercel.json`, `frontend/public/_redirects`).
+- **Backend:** Render (`render.yaml`, `Dockerfile`, persistent disk `/data/kugaya.db`).
+- **Database:** SQLite (`aiosqlite`) locally and on Render `/data`, with dual PostgreSQL (`asyncpg`) support.
