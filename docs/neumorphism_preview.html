@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KUGAYA AI — Neumorphism Comparison (Light vs Dark)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 100vh;
+    }
+    @media (max-width: 900px) {
+      body { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      padding: 40px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* LIGHT NEUMORPHISM */
+    .light {
+      --bg: #e6ebf1;
+      --text: #1f2937;
+      --muted: #64748b;
+      --accent: #0ea5e9;
+      --accent-2: #6366f1;
+      --shadow-out: 8px 8px 18px #c5ccd6, -8px -8px 18px #ffffff;
+      --shadow-out-sm: 4px 4px 10px #c5ccd6, -4px -4px 10px #ffffff;
+      --shadow-in: inset 5px 5px 10px #c5ccd6, inset -5px -5px 10px #ffffff;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    /* DARK NEUMORPHISM */
+    .dark {
+      --bg: #1e222a;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #00e5ff;
+      --accent-2: #a78bfa;
+      --shadow-out: 8px 8px 18px #14171d, -8px -8px 18px #282d37;
+      --shadow-out-sm: 4px 4px 10px #14171d, -4px -4px 10px #282d37;
+      --shadow-in: inset 5px 5px 10px #14171d, inset -5px -5px 10px #282d37;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .badge {
+      display: inline-block;
+      width: fit-content;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--bg);
+      box-shadow: var(--shadow-out-sm);
+    }
+
+    h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 14px; line-height: 1.5; }
+
+    .search-box {
+      padding: 14px 18px;
+      border-radius: 16px;
+      background: var(--bg);
+      box-shadow: var(--shadow-in);
+      color: var(--muted);
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .card {
+      padding: 22px;
+      border-radius: 22px;
+      background: var(--bg);
+      box-shadow: var(--shadow-out);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-title { font-size: 15px; font-weight: 700; color: var(--accent-2); }
+    .card-body { font-size: 14px; line-height: 1.6; color: var(--text); }
+
+    .btn-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+
+    .btn {
+      border: none;
+      cursor: pointer;
+      padding: 12px 22px;
+      border-radius: 14px;
+      background: var(--bg);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 14px;
+      box-shadow: var(--shadow-out-sm);
+      transition: box-shadow 0.18s ease, transform 0.12s ease;
+    }
+    .btn:active { box-shadow: var(--shadow-in); transform: scale(0.98); }
+    .btn-accent { color: var(--accent); }
+
+    .orb-wrap {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      margin-top: 6px;
+    }
+    .orb {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: var(--bg);
+      box-shadow: var(--shadow-out);
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+    }
+    .orb-inner {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: var(--shadow-in);
+    }
+
+    .meta {
+      margin-top: auto;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <!-- LIGHT NEUMORPHISM -->
+  <section class="panel light">
+    <span class="badge">Light Neumorphism</span>
+    <div>
+      <h1>KUGAYA AI Tutor</h1>
+      <p class="subtitle">Soft cool gray (#e6ebf1) with airy raised cards and crisp dark slate text.</p>
+    </div>
+
+    <div class="search-box">
+      <span>Ask a doubt in Tenglish, Hinglish, or Tamil...</span>
+      <span>Mic</span>
+    </div>
+
+    <div class="card">
+      <div class="card-title">1. Simple Vernacular Explanation</div>
+      <div class="card-body">
+        <strong>Recursion</strong> ante oka function thanani taane call cheskovadam — just like opening a stacked dabba tiffin box until you reach the smallest empty base box.
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-accent">Listen Card</button>
+      <button class="btn">Save Lesson</button>
+      <button class="btn">Next Card</button>
+    </div>
+
+    <div class="orb-wrap">
+      <div class="orb"><div class="orb-inner"></div></div>
+      <div>
+        <div style="font-weight:700;font-size:14px;">Voice Mode Orb</div>
+        <div class="subtitle">Calm, minimal, easy to read in daylight.</div>
+      </div>
+    </div>
+
+    <div class="meta">Best for: crisp daytime studying &amp; high readability.</div>
+  </section>
+
+  <!-- DARK NEUMORPHISM -->
+  <section class="panel dark">
+    <span class="badge">Dark Neumorphism</span>
+    <div>
+      <h1>KUGAYA AI Tutor</h1>
+      <p class="subtitle">Soft charcoal (#1e222a) with subtle tactile depth and cyan/purple accents.</p>
+    </div>
+
+    <div class="search-box">
+      <span>Ask a doubt in Tenglish, Hinglish, or Tamil...</span>
+      <span>Mic</span>
+    </div>
+
+    <div class="card">
+      <div class="card-title">1. Simple Vernacular Explanation</div>
+      <div class="card-body">
+        <strong>Recursion</strong> ante oka function thanani taane call cheskovadam — just like opening a stacked dabba tiffin box until you reach the smallest empty base box.
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-accent">Listen Card</button>
+      <button class="btn">Save Lesson</button>
+      <button class="btn">Next Card</button>
+    </div>
+
+    <div class="orb-wrap">
+      <div class="orb"><div class="orb-inner"></div></div>
+      <div>
+        <div style="font-weight:700;font-size:14px;">Voice Mode Orb</div>
+        <div class="subtitle">Matches KUGAYA's futuristic night-study vibe.</div>
+      </div>
+    </div>
+
+    <div class="meta">Best for: late-night engineering study &amp; neon accents.</div>
+  </section>
+</body>
+</html>

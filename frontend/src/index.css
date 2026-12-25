@@ -2,16 +2,168 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'Vegan Style';
+  src: url('/fonts/VeganStylePersonalUse-5Y58.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
+  :root,
+  [data-theme="dark"] {
+    --neu-bg: #161922;
+    --neu-text: #e5e7eb;
+    --neu-muted: #94a3b8;
+    --neu-accent: #7dd3fc;
+    --neu-accent-2: #a78bfa;
+    --neu-amber: #fbbf24;
+    --neu-border: rgba(255, 255, 255, 0.05);
+    --neu-shadow-out: 8px 8px 18px #0d0f15, -6px -6px 14px #212533;
+    --neu-shadow-out-sm: 4px 4px 10px #0d0f15, -3px -3px 8px #212533;
+    --neu-shadow-in: inset 5px 5px 10px #0d0f15, inset -4px -4px 8px #212533;
+  }
+
+  [data-theme="warm"] {
+    --neu-bg: #1b1815;
+    --neu-text: #efe6da;
+    --neu-muted: #b5a695;
+    --neu-accent: #f59e0b;
+    --neu-accent-2: #fb923c;
+    --neu-amber: #fbbf24;
+    --neu-border: rgba(255, 232, 200, 0.06);
+    --neu-shadow-out: 8px 8px 18px #110e0c, -6px -6px 14px #28231e;
+    --neu-shadow-out-sm: 4px 4px 10px #110e0c, -3px -3px 8px #28231e;
+    --neu-shadow-in: inset 5px 5px 10px #110e0c, inset -4px -4px 8px #28231e;
+  }
+
+  [data-theme="light"] {
+    --neu-bg: #e6ebf1;
+    --neu-text: #1f2937;
+    --neu-muted: #64748b;
+    --neu-accent: #0ea5e9;
+    --neu-accent-2: #6366f1;
+    --neu-amber: #d97706;
+    --neu-border: transparent;
+    --neu-shadow-out: 8px 8px 18px #c5ccd6, -8px -8px 18px #ffffff;
+    --neu-shadow-out-sm: 4px 4px 10px #c5ccd6, -4px -4px 10px #ffffff;
+    --neu-shadow-in: inset 5px 5px 10px #c5ccd6, inset -5px -5px 10px #ffffff;
+  }
+
   html, body {
     margin: 0;
     padding: 0;
-    background-color: #10131c;
-    color: #e0e2ef;
+    background-color: var(--neu-bg);
+    color: var(--neu-text);
     font-family: 'Plus Jakarta Sans', sans-serif;
     overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.25s ease, color 0.25s ease;
   }
+}
+
+.neu-surface {
+  background: var(--neu-bg);
+  color: var(--neu-text);
+  border: 1px solid var(--neu-border, transparent);
+  box-shadow: var(--neu-shadow-out);
+  transition: background-color 0.25s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.neu-surface-sm {
+  background: var(--neu-bg);
+  color: var(--neu-text);
+  border: 1px solid var(--neu-border, transparent);
+  box-shadow: var(--neu-shadow-out-sm);
+  transition: background-color 0.25s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.neu-inset {
+  background: var(--neu-bg);
+  color: var(--neu-text);
+  box-shadow: var(--neu-shadow-in);
+  transition: background-color 0.25s ease, box-shadow 0.2s ease;
+}
+
+.neu-btn {
+  background: var(--neu-bg);
+  color: var(--neu-text);
+  box-shadow: var(--neu-shadow-out-sm);
+  transition: background-color 0.25s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+.neu-btn:active {
+  box-shadow: var(--neu-shadow-in);
+  transform: scale(0.97);
+}
+
+/* Global Neumorphism Token Overrides for All Pages & Components */
+.bg-surface,
+.bg-surface-dim,
+.bg-background,
+.bg-surface-container-lowest,
+.bg-surface-container-low,
+.bg-surface-container,
+.bg-surface-container-high,
+.bg-surface-container-highest {
+  background-color: var(--neu-bg) !important;
+  background-image: none !important;
+}
+
+.bg-surface-container-low,
+.bg-surface-container,
+.bg-surface-container-high {
+  box-shadow: var(--neu-shadow-out-sm) !important;
+  border-color: var(--neu-border, transparent) !important;
+}
+
+.bg-surface-container-highest {
+  box-shadow: var(--neu-shadow-in) !important;
+  border-color: transparent !important;
+}
+
+.text-on-surface,
+.text-on-background {
+  color: var(--neu-text) !important;
+}
+
+.text-on-surface-variant {
+  color: var(--neu-muted) !important;
+}
+
+.text-primary {
+  color: var(--neu-accent) !important;
+}
+
+.text-secondary {
+  color: var(--neu-accent-2) !important;
+}
+
+.border-surface-container-highest,
+.border-surface-container-high,
+.border-outline-variant,
+.border-outline-variant\/30,
+.border-outline-variant\/40,
+.border-primary-container\/20,
+.border-primary-container\/30,
+.border-primary-container\/40 {
+  border-color: transparent !important;
+}
+
+.shadow-neon,
+.shadow-neon-strong,
+.shadow-purple-glow {
+  box-shadow: var(--neu-shadow-out-sm) !important;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--neu-bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--neu-muted);
+  border-radius: 9999px;
 }
 
 /* Material symbols utility styling */
@@ -29,17 +181,17 @@
   font-variation-settings: 'FILL' 1;
 }
 
-/* Glow effects matching Stitch prototypes */
+/* Soft eye-comfort glow effects */
 .neon-glow-primary {
-  box-shadow: 0 0 15px rgba(0, 229, 255, 0.35);
+  box-shadow: 0 0 14px rgba(125, 211, 252, 0.25);
 }
 
 .neon-glow-secondary {
-  box-shadow: 0 0 20px rgba(91, 7, 193, 0.45);
+  box-shadow: 0 0 18px rgba(139, 92, 246, 0.28);
 }
 
 .neon-border-glow {
-  box-shadow: 0 0 10px rgba(0, 229, 255, 0.25), inset 0 0 10px rgba(0, 229, 255, 0.1);
+  box-shadow: 0 0 10px rgba(125, 211, 252, 0.2), inset 0 0 8px rgba(125, 211, 252, 0.08);
 }
 
 /* Custom scrollbars */
@@ -48,14 +200,14 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #10131c;
+  background: var(--neu-bg);
 }
 ::-webkit-scrollbar-thumb {
-  background: #272a34;
+  background: rgba(148, 163, 184, 0.35);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #00daf3;
+  background: var(--neu-accent);
 }
 
 /* Futuristic Neural Sound Orb & Cosmic Ribbons Keyframes */
@@ -147,6 +299,57 @@
 .animate-plasma-spin-fast {
   animation: plasmaUndulate 7s linear infinite;
   transform-origin: center;
+}
+
+/* 3D Interactive Neumorphic Orb States */
+@keyframes orbAskRL {
+  0%, 100% { transform: translateX(0px); }
+  25%      { transform: translateX(28px); }
+  75%      { transform: translateX(-28px); }
+}
+
+@keyframes orbThinkPulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.28); }
+}
+
+@keyframes orbRespondTB {
+  0%, 100% { transform: translateY(0px); }
+  25%      { transform: translateY(-24px); }
+  75%      { transform: translateY(24px); }
+}
+
+.orb-3d-idle {
+  transform: none;
+}
+
+.orb-3d-asking {
+  animation: orbAskRL 1.1s ease-in-out infinite;
+}
+
+.orb-3d-thinking {
+  animation: orbThinkPulse 1.0s ease-in-out infinite;
+}
+
+.orb-3d-responding {
+  animation: orbRespondTB 1.0s ease-in-out infinite;
+}
+
+/* Endless flowing Category Pills marquee */
+@keyframes pillMarquee {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.pill-marquee-track {
+  display: flex;
+  width: max-content;
+  gap: 0.5rem;
+  animation: pillMarquee 140s linear infinite;
+}
+
+.pill-marquee-paused {
+  animation-play-state: paused;
 }
 
 .animate-ribbon-left {

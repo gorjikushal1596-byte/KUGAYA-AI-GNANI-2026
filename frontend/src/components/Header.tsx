@@ -1,57 +1,112 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '../contexts/UserContext';
 
+type ThemeMode = 'dark' | 'warm' | 'light';
+const THEME_CYCLE: ThemeMode[] = ['dark', 'warm', 'light'];
+const THEME_ICON: Record<ThemeMode, string> = {
+  dark: 'dark_mode',
+  warm: 'bedtime',
+  light: 'light_mode',
+};
+const THEME_LABEL: Record<ThemeMode, string> = {
+  dark: 'Dark Mode',
+  warm: 'Warm Night Mode',
+  light: 'Light Mode',
+};
+
 export const Header: React.FC = () => {
-  const { user } = useUser();
   const navigate = useNavigate();
+  const { user } = useUser();
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    const saved = localStorage.getItem('kugaya-theme');
+    return saved === 'light' || saved === 'warm' ? saved : 'dark';
+  });
+
+  const cycleTheme = () => {
+    const next = THEME_CYCLE[(THEME_CYCLE.indexOf(theme) + 1) % THEME_CYCLE.length];
+    setTheme(next);
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('kugaya-theme', next);
+  };
 
   return (
-    <header className="fixed top-0 w-full z-50 pt-safe bg-surface/85 backdrop-blur-xl border-b border-surface-container-high/60 shadow-[0_1px_12px_rgba(0,0,0,0.4)]">
+    <header
+      className="fixed top-0 w-full z-50 transition-colors duration-200"
+      style={{ backgroundColor: 'var(--neu-bg)', boxShadow: '0 4px 14px rgba(0,0,0,0.08)' }}
+    >
       <div className="h-16 px-4 md:px-8 max-w-6xl mx-auto flex items-center justify-between gap-3">
-        {/* Brand Mark & Title */}
-        <div
-          className="flex items-center gap-2.5 min-w-0 cursor-pointer"
-          onClick={() => navigate('/')}
-        >
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-secondary-container via-surface-tint to-primary-container p-0.5 shadow-neon flex items-center justify-center">
-            <div className="w-full h-full bg-surface-container-lowest rounded-[10px] flex items-center justify-center">
-              <span className="material-symbols-outlined text-primary text-[22px] fill-1">neurology</span>
-            </div>
-          </div>
-          <div className="flex flex-col truncate">
-            <span className="text-base font-extrabold tracking-wider text-primary truncate drop-shadow-[0_0_8px_rgba(0,229,255,0.4)]">
-              KUGAYA
-            </span>
-            <span className="text-[10px] font-semibold text-on-surface-variant -mt-0.5 tracking-normal truncate">
-              AI Indian Language Tutor
-            </span>
-          </div>
-        </div>
-
-        {/* Right Status Bar */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          {/* Base Language Switcher */}
+        {/* Brand Mark, Title & Streak Pill (Left Corner) */}
+        <div className="flex items-center gap-3">
           <button
-            onClick={() => navigate('/languages')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-high/90 hover:bg-surface-container-highest border border-primary-container/20 shadow-[0_0_10px_rgba(0,229,255,0.1)] transition-all active:scale-95 text-on-surface"
+            type="button"
+            className="flex items-center gap-2.5 cursor-pointer bg-transparent border-none p-0"
+            onClick={() => navigate('/')}
+            aria-label="KUGAYA Home"
           >
-            <span className="w-2 h-2 rounded-full bg-primary-container shadow-[0_0_6px_#00e5ff] animate-pulse"></span>
-            <span className="text-xs font-bold text-primary tracking-wide">
-              {user.base_language} + Eng
+            <div className="neu-surface-sm w-10 h-10 rounded-xl flex items-center justify-center">
+              <span
+                className="material-symbols-outlined text-[22px] fill-1"
+                style={{ color: 'var(--neu-accent)' }}
+              >
+                neurology
+              </span>
+            </div>
+            <span
+              className="text-xl tracking-wider"
+              style={{
+                fontFamily: "'Vegan Style', 'Pacifico', cursive",
+                fontWeight: 400,
+                color: 'var(--neu-text)',
+              }}
+            >
+              Kugaya
             </span>
-            <span className="material-symbols-outlined text-sm text-on-surface-variant">expand_more</span>
           </button>
 
-          {/* User Profile Avatar */}
           <button
+            type="button"
             onClick={() => navigate('/profile')}
-            className="flex items-center justify-center p-0.5 rounded-full ring-2 ring-primary-fixed-dim/40 shadow-neon min-w-[38px] min-h-[38px] transition-transform active:scale-95 bg-surface-container"
-            title="Profile & Settings"
+            aria-label={`View streak and profile (${user.streak_days} days)`}
+            title="View streak & learning stats"
+            className="neu-btn flex items-center gap-1 px-2.5 py-1 rounded-full cursor-pointer"
+            style={{ color: 'var(--neu-amber)' }}
           >
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary-container/30 to-secondary-container/50 flex items-center justify-center text-xs font-bold text-primary">
-              {user.name.slice(0, 2).toUpperCase()}
-            </div>
+            <span className="material-symbols-outlined text-[16px] fill-1">local_fire_department</span>
+            <span className="text-xs font-bold">{user.streak_days}d</span>
+          </button>
+        </div>
+
+        {/* Right Side: Theme Toggle + Profile Button */}
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={cycleTheme}
+            className="neu-btn w-10 h-10 rounded-full flex items-center justify-center cursor-pointer"
+            title={`Theme: ${THEME_LABEL[theme]} (click to switch)`}
+            aria-label={`Switch theme, current: ${THEME_LABEL[theme]}`}
+          >
+            <span
+              className="material-symbols-outlined text-[20px]"
+              style={{ color: 'var(--neu-accent)' }}
+            >
+              {THEME_ICON[theme]}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/profile')}
+            className="neu-btn w-10 h-10 rounded-full flex items-center justify-center cursor-pointer"
+            title="Profile & Settings"
+            aria-label="Profile & Settings"
+          >
+            <span
+              className="material-symbols-outlined text-[22px] fill-1"
+              style={{ color: 'var(--neu-accent)' }}
+            >
+              person
+            </span>
           </button>
         </div>
       </div>

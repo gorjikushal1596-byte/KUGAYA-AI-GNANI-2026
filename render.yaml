@@ -28,7 +28,7 @@ services:
       - key: GNANI_TIMBRE_TTS_URL
         value: https://api.vachana.ai/api/v1/tts/inference
       - key: ALLOWED_ORIGINS
-        value: https://kugaya.vercel.app,http://localhost:5173
+        value: https://frontend-two-blue-u5o4n29fkc.vercel.app,https://kugaya.vercel.app,http://localhost:5173
       - key: DATABASE_URL
         value: sqlite+aiosqlite:////data/kugaya.db
     disk:

@@ -39,11 +39,16 @@ export const OnboardingScreen: React.FC = () => {
         <span className="px-3 py-1 rounded-full bg-primary-container/10 border border-primary-container/30 text-primary text-xs font-bold tracking-wider uppercase">
           AI Indian Language Companion
         </span>
-        <h1 className="text-3xl font-extrabold tracking-tight text-on-surface">
-          Your Language. <br />
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-surface-tint to-secondary">
-            Your Learning.
-          </span>
+        <h1
+          className="text-3xl tracking-wide flex flex-col items-center gap-3 leading-relaxed"
+          style={{
+            fontFamily: "'Vegan Style', 'Pacifico', cursive",
+            fontWeight: 400,
+            color: 'var(--neu-text)',
+          }}
+        >
+          <span>Your Language.</span>
+          <span>Your Learning.</span>
         </h1>
         <p className="text-sm text-on-surface-variant max-w-xs">
           Select your mother tongue to learn complex university & technical topics effortlessly.
@@ -116,10 +121,14 @@ export const OnboardingScreen: React.FC = () => {
       {/* CTA Button */}
       <button
         onClick={handleFinish}
-        className="w-full py-4 rounded-2xl bg-gradient-to-r from-surface-tint to-primary-container text-on-primary font-bold text-base shadow-neon-strong active:scale-98 transition-transform flex items-center justify-center gap-2"
+        className="neu-btn w-full py-4 rounded-2xl text-xl tracking-wide flex items-center justify-center gap-2 cursor-pointer"
+        style={{
+          fontFamily: "'Vegan Style', 'Pacifico', cursive",
+          fontWeight: 400,
+          color: 'var(--neu-text)',
+        }}
       >
-        <span>Enter Kugaya Workspace</span>
-        <span className="material-symbols-outlined">arrow_forward</span>
+        <span>Kugaya</span>
       </button>
     </div>
   );

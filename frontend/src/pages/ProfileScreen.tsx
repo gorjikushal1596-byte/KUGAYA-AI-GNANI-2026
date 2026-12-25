@@ -7,7 +7,8 @@ export const ProfileScreen: React.FC = () => {
   const { user, updateUserPreferences, refreshProfile } = useUser();
   const navigate = useNavigate();
 
-  const [name, setName] = useState(user.name);
+  const displayName = user.name?.trim() ? user.name : 'Unknown Profile';
+  const [name, setName] = useState(user.name || '');
   const [isEditingName, setIsEditingName] = useState(false);
   const [speed, setSpeed] = useState(user.speech_playback_speed || 1.0);
   const [autoPlayAudio, setAutoPlayAudio] = useState(user.audio_playback_auto || false);
@@ -75,9 +76,19 @@ export const ProfileScreen: React.FC = () => {
 
       {/* Profile Card */}
       <div className="p-6 rounded-3xl bg-surface-container-low border border-primary-container/30 shadow-neon flex items-center gap-4">
-        <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-surface-tint to-primary-container p-0.5 shadow-neon flex items-center justify-center">
-          <div className="w-full h-full bg-surface-container-lowest rounded-full flex items-center justify-center text-xl font-extrabold text-primary">
-            {user.name.slice(0, 2).toUpperCase()}
+        <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-surface-tint to-primary-container p-0.5 shadow-neon flex items-center justify-center shrink-0">
+          <div className="w-full h-full bg-surface-container-lowest rounded-full flex items-center justify-center text-primary">
+            <span className="material-symbols-outlined text-3xl fill-1">
+              {(() => {
+                const lower = displayName.trim().toLowerCase();
+                if (!lower || lower === 'unknown profile') return 'person';
+                const femaleHints = ['priya', 'ananya', 'divya', 'kavya', 'sneha', 'pooja', 'neha', 'meera', 'lakshmi', 'sita', 'radha', 'aishwarya', 'deepika', 'shreya', 'swathi', 'bhavya', 'geetha', 'harika', 'ishita', 'jyothi', 'keerthi', 'madhuri', 'nandini', 'pallavi', 'rekha', 'sandhya', 'tanvi', 'uma', 'vaishnavi', 'yamini'];
+                if (femaleHints.some((n) => lower.startsWith(n)) || /(a|i|ee|ya|na|la|ta|ka|sha|thi)$/.test(lower.split(/\s+/)[0])) {
+                  return 'face_3';
+                }
+                return 'face';
+              })()}
+            </span>
           </div>
         </div>
         <div className="flex-1 min-w-0">
@@ -85,19 +96,21 @@ export const ProfileScreen: React.FC = () => {
             <div className="flex items-center gap-2">
               <input
                 type="text"
+                placeholder="Unknown Profile"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="px-2.5 py-1.5 bg-surface-container-high rounded-xl border border-primary text-sm text-on-surface focus:outline-none"
+                className="neu-inset px-2.5 py-1.5 rounded-xl text-sm text-on-surface focus:outline-none"
               />
               <button
                 onClick={handleSaveName}
-                className="px-3 py-1.5 bg-primary text-on-primary text-xs font-bold rounded-xl shadow-neon"
+                className="px-3 py-1.5 text-xs font-bold rounded-xl text-white"
+                style={{ backgroundColor: 'var(--neu-accent)' }}
               >
                 Save
               </button>
               <button
                 onClick={() => {
-                  setName(user.name);
+                  setName(user.name || '');
                   setIsEditingName(false);
                 }}
                 className="px-2 py-1 text-xs text-on-surface-variant hover:text-on-surface"
@@ -107,14 +120,21 @@ export const ProfileScreen: React.FC = () => {
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-on-surface truncate">{user.name}</h2>
-              <button onClick={() => setIsEditingName(true)} className="text-on-surface-variant hover:text-primary">
+              <h2 className="text-xl font-bold text-on-surface truncate">{displayName}</h2>
+              <button onClick={() => setIsEditingName(true)} className="text-on-surface-variant hover:text-primary" title="Edit name">
                 <span className="material-symbols-outlined text-sm">edit</span>
               </button>
             </div>
           )}
           <p className="text-xs text-on-surface-variant mt-0.5">
-            Primary Vernacular: <span className="text-primary font-semibold">{user.base_language}</span> ({user.dialect})
+            {user.base_language ? (
+              <>
+                <span className="text-primary font-semibold">{user.base_language}</span>
+                {user.dialect ? ` (${user.dialect})` : ''}
+              </>
+            ) : (
+              'Select your language in Language & Dialect settings'
+            )}
           </p>
         </div>
       </div>
@@ -134,7 +154,7 @@ export const ProfileScreen: React.FC = () => {
             <span className="material-symbols-outlined text-xl fill-1">military_tech</span>
             <span>{user.points} XP</span>
           </div>
-          <div className="text-xs text-on-surface-variant font-medium">Mastery Points</div>
+          <div className="text-xs text-on-surface-variant font-medium">Score Points</div>
         </div>
 
         <div className="col-span-2 md:col-span-1 p-4 rounded-2xl bg-surface-container-low border border-surface-container-highest text-center space-y-2">
@@ -198,10 +218,11 @@ export const ProfileScreen: React.FC = () => {
               <p className="text-[11px] text-on-surface-variant">Automatically speak generated explanations</p>
             </div>
             <button
+              type="button"
               onClick={handleAutoPlayToggle}
-              className={`w-11 h-6 rounded-full transition-colors relative ${
-                autoPlayAudio ? 'bg-primary' : 'bg-surface-container-highest'
-              }`}
+              aria-label="Toggle auto-play audio answers"
+              className="w-11 h-6 rounded-full transition-colors relative cursor-pointer"
+              style={{ backgroundColor: autoPlayAudio ? 'var(--neu-accent)' : 'rgba(148,163,184,0.35)' }}
             >
               <span
                 className={`block w-4 h-4 rounded-full bg-white transition-transform ${
@@ -216,17 +237,19 @@ export const ProfileScreen: React.FC = () => {
       {/* Navigation Settings */}
       <div className="space-y-2">
         <h3 className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Settings</h3>
-        <div className="rounded-3xl bg-surface-container-low border border-surface-container-highest overflow-hidden divide-y divide-surface-container-highest/60">
+        <div className="rounded-3xl bg-surface-container-low p-2 space-y-1.5">
           <button
             onClick={() => navigate('/languages')}
-            className="w-full p-4 flex items-center justify-between text-left hover:bg-surface-container-high transition-colors"
+            className="w-full p-3.5 rounded-2xl flex items-center justify-between text-left transition-all cursor-pointer hover:bg-sky-500/20"
           >
             <div className="flex items-center gap-3">
               <span className="material-symbols-outlined text-primary text-xl">translate</span>
               <div>
-                <div className="text-sm font-semibold text-on-surface">Language & Dialect</div>
+                <div className="text-sm font-semibold text-on-surface">Language &amp; Dialect</div>
                 <div className="text-xs text-on-surface-variant">
-                  {user.base_language} ({user.dialect}) • {user.code_mixing_style || 'Balanced 50/50'}
+                  {user.base_language
+                    ? `${user.base_language}${user.dialect ? ` (${user.dialect})` : ''} • ${user.code_mixing_style || 'Balanced 50/50'}`
+                    : 'Choose your language & dialect'}
                 </div>
               </div>
             </div>
@@ -235,7 +258,7 @@ export const ProfileScreen: React.FC = () => {
 
           <button
             onClick={() => navigate('/onboarding')}
-            className="w-full p-4 flex items-center justify-between text-left hover:bg-surface-container-high transition-colors"
+            className="w-full p-3.5 rounded-2xl flex items-center justify-between text-left transition-all cursor-pointer hover:bg-sky-500/20"
           >
             <div className="flex items-center gap-3">
               <span className="material-symbols-outlined text-secondary text-xl">restart_alt</span>
@@ -250,7 +273,7 @@ export const ProfileScreen: React.FC = () => {
           {/* Privacy & Data Purge */}
           <button
             onClick={() => setShowPurgeModal(true)}
-            className="w-full p-4 flex items-center justify-between text-left hover:bg-error-container/10 transition-colors"
+            className="w-full p-3.5 rounded-2xl flex items-center justify-between text-left transition-all cursor-pointer hover:bg-sky-500/20"
           >
             <div className="flex items-center gap-3">
               <span className="material-symbols-outlined text-error text-xl">delete_sweep</span>

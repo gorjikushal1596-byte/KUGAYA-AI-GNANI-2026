@@ -1,177 +1,444 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
 import { useUser } from '../contexts/UserContext';
+import { VoicePoweredOrb } from '../components/ui/voice-powered-orb';
+import { sendTutorQuery, synthesizeTTS, saveLesson } from '../services/api';
+import { GLOBAL_FIELDS } from '../data/globalFields';
+
+type OrbState = 'idle' | 'asking' | 'thinking' | 'responding';
+
+interface HomeChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  category?: string;
+}
+
+const detectLanguageCode = (lang: string): string => {
+  const lower = (lang || '').toLowerCase();
+  if (lower.includes('telugu')) return 'te';
+  if (lower.includes('hindi')) return 'hi';
+  if (lower.includes('tamil')) return 'ta';
+  if (lower.includes('kannada')) return 'kn';
+  if (lower.includes('bengali')) return 'bn';
+  if (lower.includes('malayalam')) return 'ml';
+  return 'en';
+};
+
+const detectSpeechLocale = (lang: string): string => {
+  const code = detectLanguageCode(lang);
+  return code === 'en' ? 'en-IN' : `${code}-IN`;
+};
+
+const KEYWORD_FIELD_MAP: Array<[RegExp, string]> = [
+  [/\b(llm|llms|gpt|transformer|transformers|neural|deep learning|machine learning|ml|ai|artificial intelligence|nlp|rag|embedding|embeddings|diffusion|chatbot|prompt|token|fine-?tun|bert|gemini|claude|openai|muse spark)\b/i, 'Artificial Intelligence & Machine Learning'],
+  [/\b(data science|pandas|numpy|statistics|probability|regression|clustering|analytics|visualization|dataset|big data|sql|bi)\b/i, 'Data Science & Analytics'],
+  [/\b(algorithm|algorithms|binary search|pointer|pointers|array|linked list|tree|graph|heap|stack|queue|recursion|compiler|operating system|os|dbms|database|network|tcp|http|api|rest|fastapi|react|typescript|javascript|python|java|c\+\+|rust|docker|git|kubernetes)\b/i, 'Computer Science & Engineering'],
+  [/\b(cyber|security|encryption|hacking|firewall|phishing|malware|cryptography|zero trust|xss|csrf|owasp)\b/i, 'Cybersecurity'],
+  [/\b(circuit|voltage|current|resistor|transistor|diode|microcontroller|arduino|vlsi|semiconductor|signal|electronics|antenna|pcb)\b/i, 'Electrical & Electronics Engineering'],
+  [/\b(thermodynamics|fluid|torque|gear|engine|robotics|cad|kinematics|stress|strain|mechanical|aerodynamics)\b/i, 'Mechanical Engineering'],
+  [/\b(quantum|relativity|gravity|momentum|velocity|force|optics|wave|atom|photon|physics|newton|einstein)\b/i, 'Physics'],
+  [/\b(molecule|reaction|acid|base|bond|periodic|organic|inorganic|oxidation|chemistry|polymer|catalyst)\b/i, 'Chemistry'],
+  [/\b(dna|rna|cell|mitosis|genetics|protein|evolution|photosynthesis|biology|bacteria|virus|ecosystem|enzyme)\b/i, 'Biology & Life Sciences'],
+  [/\b(calculus|derivative|integral|matrix|matrices|eigenvalue|algebra|geometry|trigonometry|theorem|equation|math|mathematics)\b/i, 'Mathematics'],
+  [/\b(heart|brain|fever|vaccine|diabetes|symptom|medicine|anatomy|clinical|health|disease|nutrition|pharma)\b/i, 'Medicine & Healthcare'],
+  [/\b(stock|stocks|inflation|gdp|interest rate|tax|budget|investment|finance|economics|market|crypto|banking|accounting)\b/i, 'Finance & Economics'],
+  [/\b(constitution|contract|court|rights|law|legal|ipc|crime|policy|governance|parliament)\b/i, 'Law & Governance'],
+  [/\b(war|empire|revolution|ancient|medieval|history|civilization|independence|treaty|dynasty)\b/i, 'History & Social Studies'],
+  [/\b(climate|continent|river|mountain|ocean|monsoon|geography|latitude|earthquake|volcano)\b/i, 'Geography & Earth Sciences'],
+  [/\b(grammar|poem|novel|essay|literature|shakespeare|metaphor|vocabulary|writing|language|translation|telugu|hindi|tamil)\b/i, 'Language & Literature'],
+  [/\b(marketing|branding|startup|strategy|management|sales|product|leadership|business|hr)\b/i, 'Business & Management'],
+];
+
+const detectCategoryFromText = (text: string): string => {
+  for (const [pattern, field] of KEYWORD_FIELD_MAP) {
+    if (pattern.test(text)) return field;
+  }
+  const lower = text.toLowerCase();
+  const matched = GLOBAL_FIELDS.find((field) =>
+    field
+      .toLowerCase()
+      .split(/[\s/&()]+/)
+      .some((word) => word.length >= 4 && lower.includes(word))
+  );
+  return matched || 'General Knowledge';
+};
 
 export const HomeScreen: React.FC = () => {
-  const { user } = useUser();
-  const navigate = useNavigate();
+  const { user, updateUserPreferences } = useUser();
   const [searchInput, setSearchInput] = useState('');
+  const [messages, setMessages] = useState<HomeChatMessage[]>([]);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [isSending, setIsSending] = useState(false);
+  const [orbState, setOrbState] = useState<OrbState>('idle');
+  const timersRef = useRef<number[]>([]);
+  const promptRef = useRef<HTMLTextAreaElement | null>(null);
+  const recognitionRef = useRef<any>(null);
+  const silenceTimerRef = useRef<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchInput.trim()) {
-      navigate('/tutor', { state: { initialQuery: searchInput.trim() } });
+  useEffect(() => {
+    const el = promptRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [searchInput]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isSending]);
+
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('kugaya:voice-state', { detail: { active: orbState !== 'idle' } })
+    );
+  }, [orbState]);
+
+  useEffect(() => {
+    const onVoiceTrigger = () => handleVoiceClick();
+    window.addEventListener('kugaya:voice-trigger', onVoiceTrigger);
+    return () => window.removeEventListener('kugaya:voice-trigger', onVoiceTrigger);
+  });
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach((id) => window.clearTimeout(id));
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      audioRef.current?.pause();
+    };
+  }, []);
+
+  const stopSpeechRecognition = () => {
+    if (silenceTimerRef.current) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore
+    }
+    recognitionRef.current = null;
+  };
+
+  const detectAndPersistLanguageFromTranscript = (transcript: string) => {
+    let detected: string | null = null;
+    if (/[\u0C00-\u0C7F]/.test(transcript)) detected = 'Telugu';
+    else if (/[\u0900-\u097F]/.test(transcript)) detected = 'Hindi';
+    else if (/[\u0B80-\u0BFF]/.test(transcript)) detected = 'Tamil';
+    else if (/[\u0C80-\u0CFF]/.test(transcript)) detected = 'Kannada';
+    else if (/[\u0D00-\u0D7F]/.test(transcript)) detected = 'Malayalam';
+    else if (/[\u0980-\u09FF]/.test(transcript)) detected = 'Bengali';
+
+    if (detected && detected !== user.base_language) {
+      updateUserPreferences({ base_language: detected }).catch(() => {
+        // ignore offline backend error
+      });
     }
   };
 
-  const sampleTopics = [
-    { title: 'Pointers vs References', lang: 'Tenglish', tag: 'C++ Systems', progress: 80, query: 'Explain difference between Pointer and Reference in C++' },
-    { title: 'OS Process vs Thread', lang: 'Hinglish', tag: 'Operating Systems', progress: 45, query: 'Explain Process vs Thread with real life analogy' },
-    { title: 'Database Indexing (B-Tree)', lang: 'Tanglish', tag: 'DBMS', progress: 60, query: 'How does database indexing work in SQL?' },
-  ];
+  const startSpeechRecognition = () => {
+    const SpeechRecognitionClass =
+      (window as unknown as { SpeechRecognition?: any }).SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: any }).webkitSpeechRecognition;
 
-  const examTopics = [
-    { title: 'Deadlock Necessary Conditions (Coffman)', badge: '10 Marks', desc: 'Mutual exclusion, Hold & wait, No preemption, Circular wait.', query: 'Explain Coffman deadlock conditions for 10 mark university exam' },
-    { title: 'TCP Three-Way Handshake (SYN, SYN-ACK, ACK)', badge: '8 Marks', desc: 'Step-by-step state transition breakdown with sequence numbers.', query: 'Explain TCP Three Way Handshake with state diagram' },
-  ];
+    if (!SpeechRecognitionClass) {
+      setSearchInput('Speech recognition is not supported in this browser.');
+      return;
+    }
+
+    stopSpeechRecognition();
+    const recognition = new SpeechRecognitionClass();
+    recognitionRef.current = recognition;
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = detectSpeechLocale(user.base_language);
+
+    recognition.onresult = (event: any) => {
+      let transcript = '';
+      for (let i = 0; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript + ' ';
+      }
+      const cleaned = transcript.trim();
+      setSearchInput(cleaned);
+      if (cleaned) detectAndPersistLanguageFromTranscript(cleaned);
+
+      // Auto-stop after 2.2s of silence so the user doesn't get stuck recording
+      if (silenceTimerRef.current) window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = window.setTimeout(() => {
+        stopSpeechRecognition();
+        setOrbState('idle');
+      }, 2200);
+    };
+
+    recognition.onend = () => {
+      if (silenceTimerRef.current) {
+        window.clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = null;
+      }
+      recognitionRef.current = null;
+      setOrbState((prev) => (prev === 'asking' ? 'idle' : prev));
+    };
+
+    recognition.onerror = (e: any) => {
+      console.warn('SpeechRecognition event:', e?.error || e);
+      if (e?.error === 'aborted') return;
+      if (e?.error === 'no-speech') return;
+      if (e?.error === 'network') {
+        setSearchInput('Voice API blocked by browser (Brave disables Web Speech API). Try Chrome or Edge.');
+      } else if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
+        setSearchInput('Microphone permission denied. Please allow mic access in browser settings.');
+      }
+      stopSpeechRecognition();
+      setOrbState('idle');
+    };
+
+    try {
+      recognition.start();
+    } catch (err) {
+      console.warn('SpeechRecognition start skipped:', err);
+    }
+  };
+
+  const handleVoiceClick = () => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+    if (orbState === 'asking') {
+      stopSpeechRecognition();
+      setOrbState('idle');
+    } else if (orbState === 'idle') {
+      setOrbState('asking');
+      startSpeechRecognition();
+    } else {
+      setOrbState('idle');
+    }
+  };
+
+  const playTTS = async (text: string) => {
+    try {
+      audioRef.current?.pause();
+      const res = await synthesizeTTS(
+        text.slice(0, 600),
+        detectLanguageCode(user.base_language),
+        user.speech_playback_speed || 1.0
+      );
+      if (res.audio_base64) {
+        const audio = new Audio(`data:audio/wav;base64,${res.audio_base64}`);
+        audioRef.current = audio;
+        setOrbState('responding');
+        audio.onended = () => setOrbState('idle');
+        audio.onerror = () => setOrbState('idle');
+        await audio.play();
+      }
+    } catch {
+      // Backend TTS unavailable — return cleanly to idle
+      setOrbState('idle');
+    }
+  };
+
+  const handleSearchSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const query = searchInput.trim();
+    if (!query || isSending) return;
+
+    stopSpeechRecognition();
+    setSearchInput('');
+    setIsSending(true);
+    setOrbState('thinking');
+
+    const category = detectCategoryFromText(query);
+    setMessages((prev) => [
+      ...prev,
+      { id: `u-${Date.now()}`, role: 'user', text: query, category },
+    ]);
+
+    try {
+      const resp = await sendTutorQuery(
+        query,
+        user.base_language || 'English',
+        user.dialect || 'Standard',
+        conversationId || undefined,
+        category,
+        false // Home chatbot answers directly via Muse Spark
+      );
+      setConversationId(resp.conversation_id);
+      const replyText =
+        resp.explanation?.simple_explanation ||
+        resp.explanation?.exam_ready_answer ||
+        'Here is your explanation.';
+
+      setMessages((prev) => [
+        ...prev,
+        { id: resp.message_id || `a-${Date.now()}`, role: 'assistant', text: replyText, category },
+      ]);
+
+      // Auto-save to Saved Lessons & Concepts
+      saveLesson({
+        title: query.slice(0, 80),
+        category,
+        key_points: replyText,
+        tags: `home-chat,${category}`,
+        conversation_id: resp.conversation_id,
+      }).catch(() => {
+        // ignore if backend unavailable
+      });
+
+      // Invoke Gnani TTS automatically when answering
+      setOrbState('responding');
+      await playTTS(replyText);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `err-${Date.now()}`,
+          role: 'assistant',
+          text: 'Could not reach the Kugaya backend (Muse Spark / Gnani). Start the FastAPI server and try again.',
+          category,
+        },
+      ]);
+      setOrbState('idle');
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const orbStateClass: Record<OrbState, string> = {
+    idle: 'orb-3d-idle',
+    asking: 'orb-3d-asking',
+    thinking: 'orb-3d-thinking',
+    responding: 'orb-3d-responding',
+  };
 
   return (
-    <div className="space-y-6 pb-6">
-      {/* Greeting Banner */}
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="flex items-center gap-1.5">
-            <h1 className="text-2xl font-bold text-on-surface">Namaste, {user.name}</h1>
-            <span className="text-xl">🙏</span>
-          </div>
-          <p className="text-xs text-on-surface-variant mt-0.5">
-            Learning becomes easier in your language ({user.base_language}).
-          </p>
-        </div>
-
-        {/* Streak Pill */}
-        <div className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-surface-container-high border border-amber-500/30 text-amber-300 shadow-md">
-          <span className="material-symbols-outlined text-base text-amber-400 fill-1">local_fire_department</span>
-          <span className="text-xs font-bold">{user.streak_days} Day Streak</span>
-        </div>
-      </div>
-
-      {/* Hero Voice / AI Interactive Card */}
-      <div className="p-5 rounded-3xl bg-gradient-to-br from-surface-container-high/90 via-surface-container to-surface-container-low border border-primary-container/30 shadow-neon relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-44 h-44 bg-primary-container/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="relative z-10 flex flex-col space-y-3">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-primary-container/20 text-primary text-[10px] font-bold tracking-wider uppercase border border-primary-container/30">
-              Interactive Voice AI
-            </span>
-          </div>
-          <h2 className="text-lg font-bold text-on-surface">
-            Ask any question in <span className="text-primary">{user.base_language} + English</span>
-          </h2>
-          <p className="text-xs text-on-surface-variant leading-relaxed">
-            Instant 4-tier conceptual breakdown: Simple vernacular, real-life analogy, key terms & exam-ready notes.
-          </p>
-
-          <div className="pt-2 flex items-center gap-2">
-            <button
-              onClick={() => navigate('/voice')}
-              className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-surface-tint to-primary-container text-on-primary font-bold text-xs shadow-neon flex items-center justify-center gap-2 active:scale-95 transition-all"
+    <div className="flex-1 flex flex-col justify-between min-h-[calc(100dvh-12rem)] gap-4">
+      {/* Center Area: ChatGPT-style inline chat OR Centered 3D WebGL Voice-Powered Orb */}
+      {messages.length > 0 ? (
+        <div className="flex-1 flex flex-col gap-3 overflow-y-auto py-2">
+          {messages.map((m) => (
+            <div
+              key={m.id}
+              className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                m.role === 'user' ? 'self-end neu-inset' : 'self-start neu-surface-sm'
+              }`}
+              style={{ color: 'var(--neu-text)' }}
             >
-              <span className="material-symbols-outlined text-lg fill-1">mic</span>
-              <span>Start Voice Session</span>
-            </button>
-            <button
-              onClick={() => navigate('/tutor')}
-              className="px-4 py-3 rounded-2xl bg-surface-container-highest hover:bg-surface-container-high border border-outline-variant/40 text-on-surface font-semibold text-xs flex items-center justify-center gap-1.5 transition-all"
+              <div>{m.text}</div>
+              {m.role === 'assistant' && (
+                <div className="flex items-center justify-between gap-2 mt-2 pt-1.5 border-t border-slate-500/20 text-[10px]">
+                  <span style={{ color: 'var(--neu-muted)' }}>{m.category}</span>
+                  <button
+                    type="button"
+                    onClick={() => playTTS(m.text)}
+                    className="flex items-center gap-1 font-semibold cursor-pointer"
+                    style={{ color: 'var(--neu-accent)' }}
+                  >
+                    <span className="material-symbols-outlined text-sm">volume_up</span>
+                    <span>Listen</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+          {isSending && (
+            <div
+              className="self-start neu-surface-sm rounded-2xl px-4 py-2.5 text-xs flex items-center gap-2"
+              style={{ color: 'var(--neu-accent)' }}
             >
-              <span className="material-symbols-outlined text-lg">edit</span>
-              <span>Type</span>
-            </button>
-          </div>
+              <span className="material-symbols-outlined text-sm animate-spin">sync</span>
+              <span>Thinking with Muse Spark...</span>
+            </div>
+          )}
+          <div ref={chatEndRef} />
         </div>
-      </div>
-
-      {/* Quick Ask Search Pill */}
-      <form onSubmit={handleSearchSubmit} className="relative">
-        <span className="material-symbols-outlined absolute left-4 top-3.5 text-primary-container text-xl pointer-events-none">
-          search
-        </span>
-        <input
-          type="text"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          placeholder={`Ask Kugaya: "What is recursion?" in ${user.base_language}...`}
-          className="w-full pl-12 pr-24 py-3.5 rounded-2xl bg-surface-container-high border border-surface-container-highest text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container transition-all"
-        />
-        <button
-          type="submit"
-          className="absolute right-2 top-2 px-3.5 py-1.5 rounded-xl bg-primary-container text-on-primary-container text-xs font-bold active:scale-95 transition-all"
-        >
-          Ask
-        </button>
-      </form>
-
-      {/* Continue Learning Topics Carousel */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-on-surface">Continue Learning</h3>
-          <button onClick={() => navigate('/history')} className="text-xs text-primary font-semibold hover:underline">
-            View All
+      ) : (
+        <div className="flex-1 flex items-center justify-center py-6">
+          <button
+            type="button"
+            onClick={handleVoiceClick}
+            aria-label={`Kugaya Orb (${orbState})`}
+            title={orbState === 'idle' ? 'Tap to listen' : 'Tap to stop'}
+            className={`neu-surface relative w-44 h-44 sm:w-52 sm:h-52 md:w-60 md:h-60 rounded-full flex items-center justify-center overflow-hidden border-none cursor-pointer transition-all duration-300 ${orbStateClass[orbState]}`}
+          >
+            <VoicePoweredOrb
+              enableVoiceControl={orbState === 'asking' || orbState === 'responding'}
+              hue={0}
+              voiceSensitivity={1.5}
+              className="w-full h-full rounded-full pointer-events-none"
+            />
           </button>
         </div>
+      )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {sampleTopics.map((topic, i) => (
-            <div
-              key={i}
-              onClick={() => navigate('/tutor', { state: { initialQuery: topic.query } })}
-              className="p-4 rounded-2xl bg-surface-container-low border border-surface-container-highest hover:border-primary-container/40 transition-all cursor-pointer group active:scale-98"
+      {/* Live Voice Transcript Banner + Stop Button */}
+      {orbState === 'asking' && (
+        <div className="neu-surface-sm px-4 py-3 rounded-2xl flex items-center justify-between gap-3 w-full">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-rose-400 animate-pulse shrink-0" />
+            <span
+              className="text-sm truncate"
+              style={{
+                fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+                color: searchInput ? 'var(--neu-text)' : 'var(--neu-muted)',
+              }}
             >
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-bold text-primary px-2 py-0.5 rounded-md bg-primary-container/10 border border-primary-container/20">
-                  {topic.tag}
-                </span>
-                <span className="text-[10px] text-on-surface-variant">{topic.lang}</span>
-              </div>
-              <h4 className="text-sm font-semibold text-on-surface group-hover:text-primary transition-colors">
-                {topic.title}
-              </h4>
-              <div className="mt-3 flex items-center gap-2">
-                <div className="flex-1 h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-primary-container rounded-full"
-                    style={{ width: `${topic.progress}%` }}
-                  ></div>
-                </div>
-                <span className="text-[10px] font-semibold text-on-surface-variant">
-                  {topic.progress}%
-                </span>
-              </div>
-            </div>
-          ))}
+              {searchInput || 'Listening… speak now'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              stopSpeechRecognition();
+              setOrbState('idle');
+            }}
+            className="neu-btn px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 cursor-pointer flex items-center gap-1"
+            style={{ color: '#fb7185' }}
+          >
+            <span className="material-symbols-outlined text-sm fill-1">stop_circle</span>
+            <span>Stop</span>
+          </button>
         </div>
-      </div>
+      )}
 
-      {/* High-Yield Exam Topics */}
-      <div className="space-y-3">
-        <h3 className="text-sm font-bold text-on-surface flex items-center gap-1.5">
-          <span className="material-symbols-outlined text-amber-400 text-lg">local_fire_department</span>
-          High-Yield Exam Topics
-        </h3>
-        <div className="space-y-2.5">
-          {examTopics.map((ex, i) => (
-            <div
-              key={i}
-              onClick={() => navigate('/tutor', { state: { initialQuery: ex.query } })}
-              className="p-3.5 rounded-2xl bg-surface-container-low border border-outline-variant/30 flex items-start justify-between gap-3 hover:border-primary-container/40 transition-all cursor-pointer active:scale-98"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-on-surface">{ex.title}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold">
-                    {ex.badge}
-                  </span>
-                </div>
-                <p className="text-xs text-on-surface-variant line-clamp-1">{ex.desc}</p>
-              </div>
-              <span className="material-symbols-outlined text-on-surface-variant text-base mt-1">
-                chevron_right
-              </span>
-            </div>
-          ))}
-        </div>
+      {/* Bottom Prompt Bar Container (ChatGPT-style auto-growing/shrinking) */}
+      <div className="neu-surface p-4 rounded-3xl w-full mb-2">
+        <form onSubmit={handleSearchSubmit} className="flex items-end gap-2.5">
+          <textarea
+            ref={promptRef}
+            id="kugaya-home-prompt"
+            name="prompt"
+            rows={1}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSearchSubmit(e);
+              }
+            }}
+            placeholder="Ask anything..."
+            className="neu-inset flex-1 px-4 py-3 rounded-2xl text-sm leading-relaxed resize-none overflow-y-auto focus:outline-none transition-[height] duration-150"
+            style={{
+              fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+              fontWeight: 400,
+              color: 'var(--neu-text)',
+              minHeight: '48px',
+              maxHeight: '160px',
+            }}
+          />
+          <button
+            type="submit"
+            disabled={isSending || !searchInput.trim()}
+            className="neu-btn px-5 h-12 rounded-2xl text-xs font-bold shrink-0 cursor-pointer disabled:opacity-40"
+            style={{ color: 'var(--neu-accent)' }}
+          >
+            Ask
+          </button>
+        </form>
       </div>
     </div>
   );
 };
-

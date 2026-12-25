@@ -1,22 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import type { SavedLessonItem } from '../types';
 import { fetchSavedLessons, deleteSavedLesson } from '../services/api';
 import { NeonAudioPlayer } from '../components/NeonAudioPlayer';
 import { useUser } from '../contexts/UserContext';
-
-const CATEGORIES = [
-  'All',
-  'Computer Science',
-  'Algorithms',
-  'Operating Systems',
-  'Networking',
-  'DBMS',
-  'C++ Systems',
-];
+import { GLOBAL_FIELDS } from '../data/globalFields';
 
 export const SavedScreen: React.FC = () => {
-  const navigate = useNavigate();
   const { user } = useUser();
   const [lessons, setLessons] = useState<SavedLessonItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -63,20 +52,17 @@ export const SavedScreen: React.FC = () => {
   return (
     <div className="space-y-6 pb-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-on-surface">Saved Lessons & Concepts</h2>
-          <p className="text-xs text-on-surface-variant">
-            Persistent student notebook with textbook citations and vernacular audio review
-          </p>
-        </div>
-        <button
-          onClick={() => navigate('/tutor')}
-          className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-neon hover:bg-primary/90 flex items-center gap-1.5 transition-all"
+      <div className="text-center pt-1">
+        <h2
+          className="text-3xl tracking-wide"
+          style={{
+            fontFamily: "'Vegan Style', 'Pacifico', cursive",
+            fontWeight: 400,
+            color: 'var(--neu-accent)',
+          }}
         >
-          <span className="material-symbols-outlined text-sm">explore</span>
-          <span>Explore More Concepts</span>
-        </button>
+          Saved Lessons &amp; Concepts
+        </h2>
       </div>
 
       {/* Toast Notice */}
@@ -122,22 +108,75 @@ export const SavedScreen: React.FC = () => {
           )}
         </form>
 
-        {/* Category Pills */}
-        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all border ${
-                selectedCategory === cat
-                  ? 'bg-primary-container text-on-primary-container border-primary-container shadow-neon'
-                  : 'bg-surface-container-low text-on-surface-variant border-surface-container-highest hover:text-on-surface'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
+        {/* Category Pills: endless marquee when idle; stops & shows ONLY matching pills stacked when searching */}
+        {(() => {
+          const query = searchQuery.trim().toLowerCase();
+          const matchingFields = query
+            ? GLOBAL_FIELDS.filter((f) => f.toLowerCase().includes(query))
+            : [];
+
+          if (query) {
+            return (
+              <div className="flex flex-wrap gap-2 py-1">
+                {matchingFields.length > 0 ? (
+                  matchingFields.map((cat) => {
+                    const isSelected = selectedCategory === cat;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() =>
+                          setSelectedCategory((prev) => (prev === cat ? 'All' : cat))
+                        }
+                        className="neu-inset px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer"
+                        style={{
+                          color: 'var(--neu-accent)',
+                          border: isSelected
+                            ? '1.5px solid var(--neu-accent)'
+                            : '1px solid var(--neu-accent)',
+                        }}
+                      >
+                        {cat}
+                      </button>
+                    );
+                  })
+                ) : (
+                  <span className="text-xs px-2 py-1" style={{ color: 'var(--neu-muted)' }}>
+                    No matching categories
+                  </span>
+                )}
+              </div>
+            );
+          }
+
+          return (
+            <div className="overflow-hidden py-1">
+              <div className="pill-marquee-track">
+                {[...GLOBAL_FIELDS, ...GLOBAL_FIELDS].map((cat, idx) => {
+                  const isActive = selectedCategory === cat;
+                  return (
+                    <button
+                      key={`${cat}-${idx}`}
+                      type="button"
+                      onClick={() =>
+                        setSelectedCategory((prev) => (prev === cat ? 'All' : cat))
+                      }
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                        isActive ? 'neu-inset' : 'neu-btn'
+                      }`}
+                      style={{
+                        color: isActive ? 'var(--neu-accent)' : 'var(--neu-muted)',
+                        border: isActive ? '1px solid var(--neu-accent)' : '1px solid transparent',
+                      }}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Lesson List */}
@@ -150,19 +189,20 @@ export const SavedScreen: React.FC = () => {
         <div className="text-center py-14 p-6 rounded-3xl border border-dashed border-surface-container-highest text-on-surface-variant space-y-3">
           <span className="material-symbols-outlined text-4xl text-outline">bookmark_border</span>
           <p className="text-sm">No saved concepts found {selectedCategory !== 'All' ? `in '${selectedCategory}'` : ''}.</p>
-          <p className="text-xs text-on-surface-variant/80">
+          <p
+            className="text-sm leading-relaxed tracking-wide"
+            style={{
+              fontFamily: "'Vegan Style', 'Pacifico', cursive",
+              fontWeight: 400,
+              color: 'var(--neu-accent)',
+              opacity: 0.85,
+            }}
+          >
             Bookmark high-yield explanation cards in the AI Tutor workspace to save them here for offline exam review.
           </p>
-          <button
-            onClick={() => navigate('/tutor')}
-            className="px-4 py-2 rounded-xl bg-primary-container text-on-primary-container text-xs font-bold inline-flex items-center gap-1.5"
-          >
-            <span className="material-symbols-outlined text-sm">school</span>
-            <span>Go to AI Tutor</span>
-          </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="flex flex-col gap-4">
           {lessons.map((lesson) => (
             <div
               key={lesson.id}

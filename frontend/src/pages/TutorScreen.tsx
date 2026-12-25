@@ -12,6 +12,112 @@ import {
 } from '../services/api';
 import { ExplanationStream } from '../components/ExplanationStream';
 import { useAudioRecorder } from '../hooks/useAudioRecorder';
+import { VoicePoweredOrb } from '../components/ui/voice-powered-orb';
+
+const GLOBAL_FIELDS: string[] = [
+  // Engineering & Technology
+  'Computer Science & Engineering',
+  'Software Engineering',
+  'Artificial Intelligence & Machine Learning',
+  'Data Science & Analytics',
+  'Cybersecurity & Information Security',
+  'Cloud Computing & DevOps',
+  'Information Technology',
+  'Electrical Engineering',
+  'Electronics & Communication Engineering',
+  'Mechanical Engineering',
+  'Civil Engineering',
+  'Chemical Engineering',
+  'Aerospace & Aeronautical Engineering',
+  'Automobile & Automotive Engineering',
+  'Biomedical Engineering',
+  'Biotechnology & Genetic Engineering',
+  'Robotics & Mechatronics',
+  'Industrial & Manufacturing Engineering',
+  'Metallurgical & Materials Engineering',
+  'Petroleum & Mining Engineering',
+  'Environmental Engineering',
+  'Nuclear Engineering',
+  'Marine & Naval Engineering',
+  'Textile Engineering',
+  'Agricultural Engineering',
+  // Medicine & Healthcare
+  'Medicine & Surgery (MBBS / MD)',
+  'Dentistry (BDS / DDS)',
+  'Nursing & Midwifery',
+  'Pharmacy & Pharmacology',
+  'Physiotherapy & Rehabilitation',
+  'Public Health & Epidemiology',
+  'Cardiology',
+  'Neurology & Neurosurgery',
+  'Orthopedics',
+  'Pediatrics',
+  'Psychiatry & Mental Health',
+  'Radiology & Medical Imaging',
+  'Anesthesiology',
+  'Dermatology',
+  'Ophthalmology',
+  'Oncology',
+  'Pathology & Laboratory Medicine',
+  'Emergency & Critical Care Medicine',
+  'Veterinary Medicine',
+  'Nutrition & Dietetics',
+  'Ayurveda / Homeopathy / Alternative Medicine',
+  'Optometry & Audiology',
+  // Natural Sciences & Mathematics
+  'Physics',
+  'Chemistry',
+  'Biology & Life Sciences',
+  'Mathematics & Applied Mathematics',
+  'Statistics & Actuarial Science',
+  'Astronomy & Astrophysics',
+  'Geology & Earth Sciences',
+  'Environmental Science & Ecology',
+  'Microbiology & Immunology',
+  'Biochemistry & Molecular Biology',
+  'Genetics & Genomics',
+  'Forensic Science',
+  'Oceanography & Atmospheric Science',
+  // Business, Finance & Economics
+  'Business Administration & Management (MBA)',
+  'Finance & Investment Banking',
+  'Accounting & Auditing',
+  'Economics',
+  'Marketing & Advertising',
+  'Human Resource Management',
+  'Supply Chain & Logistics',
+  'Entrepreneurship & Innovation',
+  'International Business & Trade',
+  // Law, Governance & Social Sciences
+  'Law & Legal Studies (LLB / LLM)',
+  'Political Science & International Relations',
+  'Public Policy & Administration',
+  'Psychology & Behavioral Sciences',
+  'Sociology & Anthropology',
+  'History & Archaeology',
+  'Geography & Urban Studies',
+  'Criminology & Criminal Justice',
+  'Social Work',
+  // Arts, Design, Architecture & Media
+  'Architecture & Landscape Design',
+  'Urban & Regional Planning',
+  'Interior & Product Design',
+  'Graphic Design & Visual Communication',
+  'Fashion & Apparel Design',
+  'Fine Arts & Performing Arts',
+  'Film, Television & Digital Media',
+  'Journalism & Mass Communication',
+  'Literature & Linguistics',
+  'Philosophy & Ethics',
+  // Education, Agriculture & Applied Fields
+  'Education & Pedagogy',
+  'Agriculture & Agronomy',
+  'Horticulture & Forestry',
+  'Hospitality, Tourism & Culinary Arts',
+  'Sports Science & Kinesiology',
+  'Aviation & Pilot Training',
+  'Library & Information Science',
+];
 
 export const TutorScreen: React.FC = () => {
   const { user } = useUser();
@@ -33,11 +139,54 @@ export const TutorScreen: React.FC = () => {
   const [docUploadSuccess, setDocUploadSuccess] = useState<string | null>(null);
   const [docUploadError, setDocUploadError] = useState<string | null>(null);
   const [customTitle, setCustomTitle] = useState('');
-  const [selectedSubject, setSelectedSubject] = useState('Computer Science');
+  const [selectedSubject, setSelectedSubject] = useState('Computer Science & Engineering');
+  const [subjectQuery, setSubjectQuery] = useState('');
+  const [showSubjectDropdown, setShowSubjectDropdown] = useState(false);
+
+  const filteredFields = GLOBAL_FIELDS.filter((field) =>
+    field.toLowerCase().includes(subjectQuery.trim().toLowerCase())
+  );
 
   // Real microphone recording & speech-to-text preview
   const [isRecording, setIsRecording] = useState(false);
+  const [orbState, setOrbState] = useState<'idle' | 'asking' | 'thinking' | 'responding'>('idle');
+  const orbTimersRef = useRef<number[]>([]);
   const [transcriptionPreview, setTranscriptionPreview] = useState<string | null>(null);
+
+  const runOrbPreview = () => {
+    orbTimersRef.current.forEach((id) => window.clearTimeout(id));
+    orbTimersRef.current = [];
+    setOrbState('asking');
+    orbTimersRef.current.push(
+      window.setTimeout(() => setOrbState('thinking'), 900),
+      window.setTimeout(() => setOrbState('responding'), 1900),
+      window.setTimeout(() => setOrbState('idle'), 2800)
+    );
+  };
+
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('kugaya:voice-state', {
+        detail: { active: isRecording || isLoading || orbState !== 'idle' },
+      })
+    );
+  }, [isRecording, isLoading, orbState]);
+
+  useEffect(() => {
+    const onVoiceTrigger = () => {
+      orbTimersRef.current.forEach((id) => window.clearTimeout(id));
+      orbTimersRef.current = [];
+      setOrbState((prev) => (prev === 'idle' ? 'asking' : 'idle'));
+    };
+    window.addEventListener('kugaya:voice-trigger', onVoiceTrigger);
+    return () => window.removeEventListener('kugaya:voice-trigger', onVoiceTrigger);
+  });
+
+  useEffect(() => {
+    return () => {
+      orbTimersRef.current.forEach((id) => window.clearTimeout(id));
+    };
+  }, []);
   const recognitionRef = useRef<any>(null);
   const initialQueryExecutedRef = useRef<string | null>(null);
 
@@ -162,37 +311,6 @@ export const TutorScreen: React.FC = () => {
     }
   };
 
-  const handleUploadSampleSyllabus = async () => {
-    try {
-      setIsUploadingDoc(true);
-      setDocUploadError(null);
-      setDocUploadSuccess(null);
-
-      const sampleContent = `Chapter 4: Memory Management and Virtual Addressing
-Page 84
-In modern computer architecture, virtual memory decouples the programmer's logical view of memory from physical RAM.
-The Memory Management Unit (MMU) is the hardware component responsible for translating virtual addresses into physical addresses using page tables.
-A Translation Lookaside Buffer (TLB) is an on-chip associative cache that stores recently accessed virtual-to-physical address mappings.
-
-Chapter 5: Virtual Memory and Paging Algorithms
-Page 96
-When a process references a virtual page not present in physical RAM, the hardware raises a page fault exception.
-The operating system traps the fault, reads the required page frame from backing secondary storage (swap/disk), updates the page table entry, and restarts the instruction.
-Standard page replacement policies include: Least Recently Used (LRU), First-In First-Out (FIFO), and Clock / Second Chance algorithm.`;
-
-      const blob = new Blob([sampleContent], { type: 'text/plain' });
-      const file = new File([blob], 'university_os_curriculum.txt', { type: 'text/plain' });
-
-      const resp = await uploadCurriculumDocument(file, 'University OS & Architecture Curriculum', 'Computer Science');
-      setDocUploadSuccess(resp.message);
-      await loadCurriculumDocs();
-    } catch (err: unknown) {
-      setDocUploadError(err instanceof Error ? err.message : 'Sample ingestion failed');
-    } finally {
-      setIsUploadingDoc(false);
-    }
-  };
-
   const handleDeleteDoc = async (docId: string) => {
     try {
       await deleteCurriculumDocument(docId);
@@ -310,28 +428,33 @@ Standard page replacement policies include: Least Recently Used (LRU), First-In 
     executeExplanation(followUpText, conversationId);
   };
 
-  const sampleSuggestions = [
-    'Pointer dereferencing & nullptr crashes',
-    'Difference between Process and Thread',
-    'How does Least Recently Used (LRU) paging work?',
-    'Recursion vs Iteration stack limits',
-  ];
-
   return (
     <div className="space-y-6 pb-6">
       {/* Active Workspace Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-on-surface">AI Tutor Workspace</h2>
-          <p className="text-xs text-on-surface-variant">
-            Powered by Meta Muse Spark Open via Baseten in {user.base_language} + English
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {/* RAG Toggle */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          {/* Top-Left: Live Muse Spark */}
+          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high border border-primary-container/20 text-xs text-primary font-semibold shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-primary-container animate-pulse"></span>
+            <span>Live Muse Spark</span>
+          </div>
+
+          {/* Top-Center: Ai Tutor (Vegan Style) */}
+          <h2
+            className="text-3xl text-center tracking-wide"
+            style={{
+              fontFamily: "'Vegan Style', 'Pacifico', cursive",
+              fontWeight: 400,
+              color: 'var(--neu-accent)',
+            }}
+          >
+            Ai Tutor
+          </h2>
+
+          {/* Top-Right: RAG Grounding Toggle */}
           <button
             onClick={() => setUseCurriculumRag(!useCurriculumRag)}
-            className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 border transition-all ${
+            className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 border transition-all shrink-0 ${
               useCurriculumRag
                 ? 'bg-primary/20 text-primary border-primary/40 shadow-neon'
                 : 'bg-surface-container-high text-on-surface-variant border-outline-variant/40'
@@ -343,7 +466,9 @@ Standard page replacement policies include: Least Recently Used (LRU), First-In 
             </span>
             <span>RAG Grounding: {useCurriculumRag ? 'ON' : 'OFF'}</span>
           </button>
+        </div>
 
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {/* Curriculum Documents Manager Button */}
           <button
             onClick={() => setShowCurriculumModal(true)}
@@ -362,11 +487,6 @@ Standard page replacement policies include: Least Recently Used (LRU), First-In 
               <span>New Thread</span>
             </button>
           )}
-
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high border border-primary-container/20 text-xs text-primary font-semibold">
-            <span className="w-1.5 h-1.5 rounded-full bg-primary-container animate-pulse"></span>
-            <span>Live Muse Spark</span>
-          </div>
         </div>
       </div>
 
@@ -378,7 +498,7 @@ Standard page replacement policies include: Least Recently Used (LRU), First-In 
               rows={3}
               value={queryInput}
               onChange={(e) => setQueryInput(e.target.value)}
-              placeholder={`Ask any university or technical question in ${user.base_language} or English... (e.g. "Explain LRU page replacement algorithm")`}
+              placeholder="Ask a question about your syllabus from your uploaded PDFs or files..."
               className="w-full p-3.5 pr-12 rounded-2xl bg-surface-container-high border border-surface-container-highest text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container resize-none"
             />
             {/* Inline Mic Trigger */}
@@ -410,14 +530,8 @@ Standard page replacement policies include: Least Recently Used (LRU), First-In 
 
           <div className="flex items-center justify-between">
             <div className="text-[11px] text-on-surface-variant flex items-center gap-2">
-              <span>
-                Tutor Delivery:{' '}
-                <span className="text-primary font-semibold">
-                  {user.base_language} + English Code-mixed
-                </span>
-              </span>
               {useCurriculumRag && (
-                <span className="px-1.5 py-0.5 rounded bg-primary/10 text-[10px] text-primary font-medium">
+                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-[10px] text-primary font-medium">
                   Curriculum Grounded
                 </span>
               )}
@@ -433,35 +547,11 @@ Standard page replacement policies include: Least Recently Used (LRU), First-In 
                   <span>Reasoning (Muse Spark)...</span>
                 </>
               ) : (
-                <>
-                  <span className="material-symbols-outlined text-sm">auto_awesome</span>
-                  <span>Explain Concept</span>
-                </>
+                <span>Explain Concept</span>
               )}
             </button>
           </div>
         </form>
-
-        {/* Quick Suggestion Pills */}
-        <div className="pt-2 border-t border-surface-container-highest/60">
-          <div className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider mb-2">
-            Try High-Yield Concepts:
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {sampleSuggestions.map((s, idx) => (
-              <button
-                key={idx}
-                onClick={() => {
-                  setQueryInput(s);
-                  executeExplanation(s);
-                }}
-                className="px-2.5 py-1 rounded-lg bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant/30 text-[11px] text-on-surface-variant hover:text-on-surface transition-colors"
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
 
       {/* Error Notice */}
@@ -510,15 +600,42 @@ Standard page replacement policies include: Least Recently Used (LRU), First-In 
             })}
         </div>
       ) : (
-        !isLoading && (
-          <div className="p-8 rounded-3xl border border-dashed border-surface-container-highest text-center space-y-2 text-on-surface-variant">
-            <span className="material-symbols-outlined text-3xl text-outline">menu_book</span>
-            <p className="text-sm">
-              Submit any question above to generate your 5-Card Multi-modal Explanation from Meta Muse
-              Spark Open.
-            </p>
-          </div>
-        )
+        <div className="flex-1 flex items-center justify-center py-8">
+          <button
+            type="button"
+            onClick={() => {
+              if (orbState !== 'idle') {
+                orbTimersRef.current.forEach((id) => window.clearTimeout(id));
+                orbTimersRef.current = [];
+                setOrbState('idle');
+              } else {
+                runOrbPreview();
+              }
+            }}
+            aria-label={`Kugaya Orb (${isLoading ? 'thinking' : isRecording ? 'asking' : orbState})`}
+            title={orbState === 'idle' ? 'Click to preview orb states' : 'Click to stop'}
+            className={`neu-surface relative w-52 h-52 rounded-full flex items-center justify-center overflow-hidden border-none cursor-pointer transition-all duration-300 ${
+              isLoading
+                ? 'orb-3d-thinking'
+                : isRecording
+                ? 'orb-3d-asking'
+                : orbState === 'asking'
+                ? 'orb-3d-asking'
+                : orbState === 'thinking'
+                ? 'orb-3d-thinking'
+                : orbState === 'responding'
+                ? 'orb-3d-responding'
+                : 'orb-3d-idle'
+            }`}
+          >
+            <VoicePoweredOrb
+              enableVoiceControl={isRecording || orbState === 'asking' || orbState === 'responding'}
+              hue={0}
+              voiceSensitivity={1.5}
+              className="w-full h-full rounded-full pointer-events-none"
+            />
+          </button>
+        </div>
       )}
 
       {/* Curriculum Documents Modal */}
@@ -544,7 +661,7 @@ Standard page replacement policies include: Least Recently Used (LRU), First-In 
             </div>
 
             {/* Ingestion Area */}
-            <div className="p-4 rounded-2xl bg-surface-container-high/60 border border-outline-variant/30 space-y-3">
+            <div className="neu-surface-sm p-4 rounded-2xl space-y-3">
               <div className="text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
                 <span className="material-symbols-outlined text-sm">upload_file</span>
                 <span>Upload Textbook or Notes (.pdf, .txt, .md)</span>
@@ -556,19 +673,64 @@ Standard page replacement policies include: Least Recently Used (LRU), First-In 
                   placeholder="Document Title (Optional)"
                   value={customTitle}
                   onChange={(e) => setCustomTitle(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant/40 text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary"
+                  className="neu-inset px-3 py-2 rounded-xl text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none"
                 />
-                <select
-                  value={selectedSubject}
-                  onChange={(e) => setSelectedSubject(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant/40 text-on-surface focus:outline-none focus:border-primary"
-                >
-                  <option value="Computer Science">Computer Science</option>
-                  <option value="Data Structures & Algorithms">Data Structures & Algorithms</option>
-                  <option value="Operating Systems">Operating Systems</option>
-                  <option value="Computer Networks">Computer Networks</option>
-                  <option value="DBMS">Database Systems</option>
-                </select>
+                {/* Searchable Global Field Dropdown */}
+                <div className="relative">
+                  <input
+                    id="curriculum-field-search"
+                    name="subject"
+                    type="text"
+                    value={showSubjectDropdown ? subjectQuery : selectedSubject}
+                    onFocus={() => {
+                      setSubjectQuery('');
+                      setShowSubjectDropdown(true);
+                    }}
+                    onChange={(e) => {
+                      setSubjectQuery(e.target.value);
+                      setShowSubjectDropdown(true);
+                    }}
+                    onBlur={() => {
+                      // Delay so click on option registers first
+                      window.setTimeout(() => setShowSubjectDropdown(false), 150);
+                    }}
+                    placeholder="Search any field worldwide..."
+                    autoComplete="off"
+                    className="neu-inset w-full px-3 py-2 pr-8 rounded-xl text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none"
+                  />
+                  <span className="material-symbols-outlined text-base text-on-surface-variant absolute right-2.5 top-2 pointer-events-none">
+                    search
+                  </span>
+                  {showSubjectDropdown && (
+                    <div className="absolute left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-xl bg-surface-container-low border border-outline-variant/40 shadow-xl z-50">
+                      {filteredFields.length > 0 ? (
+                        filteredFields.map((field) => (
+                          <button
+                            key={field}
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setSelectedSubject(field);
+                              setSubjectQuery('');
+                              setShowSubjectDropdown(false);
+                            }}
+                            className={`w-full text-left px-3 py-2 text-xs transition-colors ${
+                              selectedSubject === field
+                                ? 'text-primary font-bold bg-surface-container-high'
+                                : 'text-on-surface hover:bg-surface-container-high'
+                            }`}
+                          >
+                            {field}
+                          </button>
+                        ))
+                      ) : (
+                        <div className="px-3 py-2 text-xs text-on-surface-variant">
+                          No matching field found
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -583,16 +745,6 @@ Standard page replacement policies include: Least Recently Used (LRU), First-In 
                     className="hidden"
                   />
                 </label>
-
-                <button
-                  type="button"
-                  onClick={handleUploadSampleSyllabus}
-                  disabled={isUploadingDoc}
-                  className="px-3 py-2 rounded-xl bg-surface-container-highest hover:bg-surface-container-high text-xs text-on-surface font-semibold border border-outline-variant/40 transition-colors flex items-center gap-1"
-                >
-                  <span className="material-symbols-outlined text-sm text-secondary">bolt</span>
-                  <span>Load Sample OS Syllabus</span>
-                </button>
               </div>
 
               {docUploadSuccess && (
@@ -623,7 +775,7 @@ Standard page replacement policies include: Least Recently Used (LRU), First-In 
                   {curriculumDocs.map((doc) => (
                     <div
                       key={doc.id}
-                      className="p-3 rounded-xl bg-surface-container-high/40 border border-outline-variant/30 flex items-center justify-between gap-3 text-xs"
+                      className="neu-surface-sm p-3 rounded-xl flex items-center justify-between gap-3 text-xs"
                     >
                       <div className="space-y-0.5">
                         <div className="font-bold text-on-surface flex items-center gap-1.5">

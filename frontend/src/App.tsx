@@ -1,11 +1,10 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { UserProvider } from './contexts/UserContext';
 import { MainLayout } from './layouts/MainLayout';
 
 import { HomeScreen } from './pages/HomeScreen';
 import { TutorScreen } from './pages/TutorScreen';
-import { VoiceScreen } from './pages/VoiceScreen';
 import { HistoryScreen } from './pages/HistoryScreen';
 import { SavedScreen } from './pages/SavedScreen';
 import { LanguageScreen } from './pages/LanguageScreen';
@@ -24,7 +23,7 @@ export const App: React.FC = () => {
           <Route element={<MainLayout />}>
             <Route path="/" element={<HomeScreen />} />
             <Route path="/tutor" element={<TutorScreen />} />
-            <Route path="/voice" element={<VoiceScreen />} />
+            <Route path="/voice" element={<Navigate to="/" replace />} />
             <Route path="/history" element={<HistoryScreen />} />
             <Route path="/saved" element={<SavedScreen />} />
             <Route path="/languages" element={<LanguageScreen />} />

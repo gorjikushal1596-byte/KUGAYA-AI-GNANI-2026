@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import re
 import time
 from typing import Optional, List, Dict, Any
@@ -55,11 +56,17 @@ class BasetenMuseSparkClient:
                 if content:
                     messages.append({"role": role, "content": content})
 
-        # Assemble current user prompt
+        # Assemble current user prompt with explicit language rule
+        lang_rule = (
+            "Respond strictly in clear, simple English for all fields."
+            if language.strip().lower() == "english"
+            else f"Write explanations in natural conversational {language} (code-mixed), while keeping all technical/academic/domain terms in standard English for pedagogical clarity."
+        )
         user_parts = [
             f"STUDENT INQUIRY: {query}",
             f"STUDENT PREFERRED BASE LANGUAGE: {language}",
             f"REGIONAL DIALECT: {dialect}",
+            f"STRICT LANGUAGE RULE: {lang_rule}",
         ]
 
         if curriculum_context:
@@ -122,8 +129,58 @@ class BasetenMuseSparkClient:
             except Exception as e:
                 logger.error(f"Baseten call attempt {attempt}/{self.max_retries} failed: {e}")
 
-        logger.error(f"All {self.max_retries} attempts failed. Returning offline fallback.")
+        logger.error(f"All {self.max_retries} Baseten attempts failed. Trying OpenRouter fallback...")
+        openrouter_result = await self._try_openrouter_fallback(messages, language, curriculum_context)
+        if openrouter_result:
+            return openrouter_result
+
+        logger.error("OpenRouter fallback unavailable or failed. Returning honest offline error card.")
         return self._generate_fallback(query, language, curriculum_context)
+
+    async def _try_openrouter_fallback(
+        self,
+        messages: List[Dict[str, str]],
+        language: str,
+        curriculum_context: Optional[List[CurriculumGroundingSource]] = None
+    ) -> Optional[ExplanationCards]:
+        openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+        if not openrouter_key:
+            return None
+
+        payload = {
+            "model": os.getenv("OPENROUTER_MODEL_ID", "openai/gpt-4o-mini"),
+            "messages": messages,
+            "temperature": 0.35,
+            "max_tokens": 2048,
+        }
+        headers = {
+            "Authorization": f"Bearer {openrouter_key}",
+            "Content-Type": "application/json",
+        }
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                resp = await client.post(
+                    "https://openrouter.ai/api/v1/chat/completions",
+                    headers=headers,
+                    json=payload,
+                )
+                resp.raise_for_status()
+                raw_content = resp.json()["choices"][0]["message"].get("content") or ""
+                parsed = self._extract_json(raw_content)
+                if parsed:
+                    return ExplanationCards(
+                        simple_explanation=parsed.get("simple_explanation", ""),
+                        real_life_analogy=parsed.get("real_life_analogy", ""),
+                        technical_terms=parsed.get("technical_terms", []),
+                        exam_ready_answer=parsed.get("exam_ready_answer", ""),
+                        comprehension_check=parsed.get("comprehension_check"),
+                        curriculum_sources=curriculum_context,
+                    )
+                if raw_content.strip():
+                    return self._wrap_plain_text(raw_content, language, curriculum_context)
+        except Exception as e:
+            logger.error(f"OpenRouter fallback failed: {e}")
+        return None
 
     def _extract_json(self, text: str) -> Optional[Dict[str, Any]]:
         """
@@ -208,15 +265,11 @@ class BasetenMuseSparkClient:
             )
 
         return ExplanationCards(
-            simple_explanation=f"{query} gurinchi simple ga cheppalante: idi complex idea ni clear ga breakdown chesi nerchukodaniki use avtundi ({language} + English mix).",
-            real_life_analogy="Manam daily life lo smart shortcuts or patterns follow avtamu kada, idhi kooda anthe - continuous practice tho super easy ga grasp cheyachu.",
-            technical_terms=[
-                "Fundamental Concept - Core architecture and definitions",
-                "Implementation Protocol - Practical guidelines and execution",
-                "Best Practices - Optimization and reliable safety rules"
-            ],
-            exam_ready_answer=f"The subject '{query}' encompasses core computational principles systematically applied to solve real-world problems through structural decomposition, rigorous logic, and targeted execution.",
-            comprehension_check="Can you explain in your own words how this concept connects to the foundation principles?",
+            simple_explanation="I couldn't reach the live AI tutor service right now (Baseten Muse Spark and OpenRouter fallback both failed). Please check your API keys or internet connection and try again.",
+            real_life_analogy="",
+            technical_terms=[],
+            exam_ready_answer="",
+            comprehension_check=None,
             curriculum_sources=curriculum_context
         )
 

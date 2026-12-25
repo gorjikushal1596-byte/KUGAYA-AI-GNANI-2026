@@ -48,7 +48,7 @@ export const LanguageScreen: React.FC = () => {
       setIsSavedNotice(true);
       setTimeout(() => {
         setIsSavedNotice(false);
-        navigate('/');
+        navigate('/profile');
       }, 1200);
     } finally {
       setIsSaving(false);
